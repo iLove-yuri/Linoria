@@ -4246,103 +4246,13 @@ do
 		local Groupbox = self
 		local Container = Groupbox.Container
 		local Tooltip
-
-		if not Info.Compact then
-			SliderText = Library:CreateLabel({
-				Size = UDim2.new(1, 0, 0, 10);
-				TextSize = 14;
-				Text = Info.Text;
-				TextXAlignment = Enum.TextXAlignment.Left;
-				TextYAlignment = Enum.TextYAlignment.Bottom;
-				Visible = Slider.Visible;
-				ZIndex = 5;
-				Parent = Container;
-				RichText = true;
-			})
-
-			table.insert(Blanks, Groupbox:AddBlank(3, Slider.Visible))
-		end
-
-		local SliderOuter = Library:Create("Frame", {
-			BackgroundColor3 = Color3.new(0, 0, 0);
-			BorderColor3 = Color3.new(0, 0, 0);
-			Size = UDim2.new(1, -4, 0, 13);
-			Visible = Slider.Visible;
-			ZIndex = 5;
-			Parent = Container;
-		})
-
-		SliderOuter:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			Slider.MaxSize = SliderOuter.AbsoluteSize.X - 2
-		end)
-
-		Library:AddToRegistry(SliderOuter, {
-			BorderColor3 = "Black";
-		})
-
-		local SliderInner = Library:Create("Frame", {
-			BackgroundColor3 = Library.MainColor;
-			BorderColor3 = Library.OutlineColor;
-			BorderMode = Enum.BorderMode.Inset;
-			Size = UDim2.new(1, 0, 1, 0);
-			ZIndex = 6;
-			Parent = SliderOuter;
-		})
-
-		Library:AddToRegistry(SliderInner, {
-			BackgroundColor3 = "MainColor";
-			BorderColor3 = "OutlineColor";
-		})
-
-		local Fill = Library:Create("Frame", {
-			BackgroundColor3 = Library.AccentColor;
-			BorderColor3 = Library.AccentColorDark;
-			Size = UDim2.new(0, 0, 1, 0);
-			ZIndex = 7;
-			Parent = SliderInner;
-		})
-
-		Library:AddToRegistry(Fill, {
-			BackgroundColor3 = "AccentColor";
-			BorderColor3 = "AccentColorDark";
-		})
-
-		local HideBorderRight = Library:Create("Frame", {
-			BackgroundColor3 = Library.AccentColor;
-			BorderSizePixel = 0;
-			Position = UDim2.new(1, 0, 0, 0);
-			Size = UDim2.new(0, 1, 1, 0);
-			ZIndex = 8;
-			Parent = Fill;
-		})
-
-		Library:AddToRegistry(HideBorderRight, {
-			BackgroundColor3 = "AccentColor";
-		})
-
-		local DisplayLabel = Library:CreateLabel({
-			Size = UDim2.new(1, 0, 1, 0);
-			TextSize = 14;
-			Text = "Infinite";
-			ZIndex = 9;
-			Parent = SliderInner;
-			RichText = true;
-		})
-
-		Library:OnHighlight(SliderOuter, SliderOuter,
-			{ BorderColor3 = "AccentColor" },
-			{ BorderColor3 = "Black" },
-			function()
-				return not Slider.Disabled
-			end
-		)
-
-		if typeof(Info.Tooltip) == "string" or typeof(Info.DisabledTooltip) == "string" then
-			Tooltip = Library:AddToolTip(Info.Tooltip, Info.DisabledTooltip, SliderOuter)
-			Tooltip.Disabled = Slider.Disabled
-		end
+		local SliderOuter, Fill, HideBorderRight, DisplayLabel
+		local Holder, Build
+		local BuildScale = DPIScale
 
 		function Slider:UpdateColors()
+			if not SliderOuter then return end
+
 			if SliderText then
 				SliderText.TextColor3 = Slider.Disabled and Library.DisabledAccentColor or Color3.new(1, 1, 1)
 			end
@@ -4360,6 +4270,8 @@ do
 		end
         
 		function Slider:Display()
+			if not SliderOuter then return end
+
 			local CustomDisplayText = nil
 			if Info.FormatDisplayValue then
 				CustomDisplayText = Info.FormatDisplayValue(Slider, Slider.Value)
@@ -4452,8 +4364,31 @@ do
 		function Slider:SetVisible(Visibility)
 			Slider.Visible = Visibility
 
+			if Slider.Visible and not SliderOuter then
+				local Scale = DPIScale
+				DPIScale = BuildScale
+
+				Library:Create("UIListLayout", {
+					FillDirection = Enum.FillDirection.Vertical;
+					SortOrder = Enum.SortOrder.LayoutOrder;
+					Parent = Holder;
+				})
+				Build(Holder)
+
+				local Height = 0
+				for _, Element in next, Holder:GetChildren() do
+					if not Element:IsA("UIListLayout") then
+						Height = Height + Element.Size.Y.Offset
+					end
+				end
+				Holder.Size = UDim2.new(1, 0, 0, Height)
+
+				DPIScale = Scale
+			end
+
+			if Holder then Holder.Visible = Slider.Visible end
 			if SliderText then SliderText.Visible = Slider.Visible end
-			SliderOuter.Visible = Slider.Visible
+			if SliderOuter then SliderOuter.Visible = Slider.Visible end
 
 			for _, Blank in pairs(Blanks) do
 				Blank.Visible = Slider.Visible
@@ -4495,71 +4430,182 @@ do
 			end
 		end
 
-		SliderInner.InputBegan:Connect(function(Input)
-			if Slider.Disabled then
-				return
+		function Build(Parent)
+			if not Info.Compact then
+				SliderText = Library:CreateLabel({
+					Size = UDim2.new(1, 0, 0, 10);
+					TextSize = 14;
+					Text = Info.Text;
+					TextXAlignment = Enum.TextXAlignment.Left;
+					TextYAlignment = Enum.TextYAlignment.Bottom;
+					Visible = Slider.Visible;
+					ZIndex = 5;
+					Parent = Parent;
+					RichText = true;
+				})
+
+				table.insert(Blanks, BaseGroupboxFuncs.AddBlank({ Container = Parent }, 3, Slider.Visible))
 			end
 
-			if (Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame()) or Input.UserInputType == Enum.UserInputType.Touch then
-				if Library.IsMobile then
-					Library.CanDrag = false
+			SliderOuter = Library:Create("Frame", {
+				BackgroundColor3 = Color3.new(0, 0, 0);
+				BorderColor3 = Color3.new(0, 0, 0);
+				Size = UDim2.new(1, -4, 0, 13);
+				Visible = Slider.Visible;
+				ZIndex = 5;
+				Parent = Parent;
+			})
+
+			SliderOuter:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				Slider.MaxSize = SliderOuter.AbsoluteSize.X - 2
+			end)
+
+			Library:AddToRegistry(SliderOuter, {
+				BorderColor3 = "Black";
+			})
+
+			local SliderInner = Library:Create("Frame", {
+				BackgroundColor3 = Library.MainColor;
+				BorderColor3 = Library.OutlineColor;
+				BorderMode = Enum.BorderMode.Inset;
+				Size = UDim2.new(1, 0, 1, 0);
+				ZIndex = 6;
+				Parent = SliderOuter;
+			})
+
+			Library:AddToRegistry(SliderInner, {
+				BackgroundColor3 = "MainColor";
+				BorderColor3 = "OutlineColor";
+			})
+
+			Fill = Library:Create("Frame", {
+				BackgroundColor3 = Library.AccentColor;
+				BorderColor3 = Library.AccentColorDark;
+				Size = UDim2.new(0, 0, 1, 0);
+				ZIndex = 7;
+				Parent = SliderInner;
+			})
+
+			Library:AddToRegistry(Fill, {
+				BackgroundColor3 = "AccentColor";
+				BorderColor3 = "AccentColorDark";
+			})
+
+			HideBorderRight = Library:Create("Frame", {
+				BackgroundColor3 = Library.AccentColor;
+				BorderSizePixel = 0;
+				Position = UDim2.new(1, 0, 0, 0);
+				Size = UDim2.new(0, 1, 1, 0);
+				ZIndex = 8;
+				Parent = Fill;
+			})
+
+			Library:AddToRegistry(HideBorderRight, {
+				BackgroundColor3 = "AccentColor";
+			})
+
+			DisplayLabel = Library:CreateLabel({
+				Size = UDim2.new(1, 0, 1, 0);
+				TextSize = 14;
+				Text = "Infinite";
+				ZIndex = 9;
+				Parent = SliderInner;
+				RichText = true;
+			})
+
+			Library:OnHighlight(SliderOuter, SliderOuter,
+				{ BorderColor3 = "AccentColor" },
+				{ BorderColor3 = "Black" },
+				function()
+					return not Slider.Disabled
+				end
+			)
+
+			if typeof(Info.Tooltip) == "string" or typeof(Info.DisabledTooltip) == "string" then
+				Tooltip = Library:AddToolTip(Info.Tooltip, Info.DisabledTooltip, SliderOuter)
+				Tooltip.Disabled = Slider.Disabled
+			end
+
+			SliderInner.InputBegan:Connect(function(Input)
+				if Slider.Disabled then
+					return
 				end
 
-				local Sides = {}
-				if Library.Window then
-					Sides = Library.Window.Tabs[Library.ActiveTab]:GetSides()
-				end
+				if (Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame()) or Input.UserInputType == Enum.UserInputType.Touch then
+					if Library.IsMobile then
+						Library.CanDrag = false
+					end
 
-				for _, Side in pairs(Sides) do
-					if typeof(Side) == "Instance" then
-						if Side:IsA("ScrollingFrame") then
-							Side.ScrollingEnabled = false
+					local Sides = {}
+					if Library.Window then
+						Sides = Library.Window.Tabs[Library.ActiveTab]:GetSides()
+					end
+
+					for _, Side in pairs(Sides) do
+						if typeof(Side) == "Instance" then
+							if Side:IsA("ScrollingFrame") then
+								Side.ScrollingEnabled = false
+							end
 						end
 					end
-				end
 
-				local mPos = Mouse.X
-				local gPos = Fill.AbsoluteSize.X
-				local Diff = mPos - (Fill.AbsolutePosition.X + gPos)
+					local mPos = Mouse.X
+					local gPos = Fill.AbsoluteSize.X
+					local Diff = mPos - (Fill.AbsolutePosition.X + gPos)
 
-				while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1 or Enum.UserInputType.Touch) do
-					local nMPos = Mouse.X
-					local nXOffset = math.clamp(gPos + (nMPos - mPos) + Diff, 0, Slider.MaxSize) -- what in tarnation are these variable names
-					local nXScale = Library:MapValue(nXOffset, 0, Slider.MaxSize, 0, 1)
+					while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1 or Enum.UserInputType.Touch) do
+						local nMPos = Mouse.X
+						local nXOffset = math.clamp(gPos + (nMPos - mPos) + Diff, 0, Slider.MaxSize) -- what in tarnation are these variable names
+						local nXScale = Library:MapValue(nXOffset, 0, Slider.MaxSize, 0, 1)
 
-					local nValue = Slider:GetValueFromXScale(nXScale)
-					local OldValue = Slider.Value
-					Slider.Value = nValue
+						local nValue = Slider:GetValueFromXScale(nXScale)
+						local OldValue = Slider.Value
+						Slider.Value = nValue
 
-					Slider:Display()
+						Slider:Display()
 
-					if nValue ~= OldValue then
-						Library:SafeCallback(Slider.Callback, Slider.Value)
-						Library:SafeCallback(Slider.Changed, Slider.Value)
+						if nValue ~= OldValue then
+							Library:SafeCallback(Slider.Callback, Slider.Value)
+							Library:SafeCallback(Slider.Changed, Slider.Value)
+						end
+
+						RunService.RenderStepped:Wait()
 					end
 
-					RunService.RenderStepped:Wait()
-				end
-
-				if Library.IsMobile then
-					Library.CanDrag = true
-				end
+					if Library.IsMobile then
+						Library.CanDrag = true
+					end
                 
-				for _, Side in pairs(Sides) do
-					if typeof(Side) == "Instance" then
-						if Side:IsA("ScrollingFrame") then
-							Side.ScrollingEnabled = true
+					for _, Side in pairs(Sides) do
+						if typeof(Side) == "Instance" then
+							if Side:IsA("ScrollingFrame") then
+								Side.ScrollingEnabled = true
+							end
 						end
 					end
+
+					Library:AttemptSave()
 				end
+			end)
 
-				Library:AttemptSave()
-			end
-		end)
+			task.delay(0.1, Slider.UpdateColors, Slider)
+			Slider:Display()
+			table.insert(Blanks, BaseGroupboxFuncs.AddBlank({ Container = Parent }, Info.BlankSize or 6, Slider.Visible))
+		end
 
-		task.delay(0.1, Slider.UpdateColors, Slider)
-		Slider:Display()
-		table.insert(Blanks, Groupbox:AddBlank(Info.BlankSize or 6, Slider.Visible))
+		if Slider.Visible then
+			Build(Container)
+		else
+			-- hidden sliders only reserve their place; the controls are made on first show
+			Holder = Library:Create("Frame", {
+				BackgroundTransparency = 1;
+				Size = UDim2.new(1, 0, 0, 0);
+				Visible = false;
+				ZIndex = 5;
+				Parent = Container;
+			})
+		end
+
 		Groupbox:Resize()
 
 		Slider.Default = Slider.Value
@@ -4862,6 +4908,12 @@ do
 		end
 
 		function Dropdown:BuildDropdownList()
+			if not ListOuter.Visible then
+				Dropdown.Stale = true
+				return Dropdown:Display()
+			end
+			Dropdown.Stale = false
+
 			local Values = Dropdown.Values
 			local DisabledValues = Dropdown.DisabledValues
 			local Buttons = {}
@@ -5083,6 +5135,9 @@ do
 			end
 
 			ListOuter.Visible = true
+			if Dropdown.Stale then
+				Dropdown:BuildDropdownList()
+			end
 			Library.OpenedFrames[ListOuter] = true
 			DropdownArrow.Rotation = 180
 
