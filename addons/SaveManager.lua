@@ -70,7 +70,7 @@ local SaveManager = {} do
 			end,
 			Load = function(idx, data)
 				local object = SaveManager.Library.Options[idx]
-				if object and object.Value ~= data.value then
+				if object and object.Value ~= (tonumber(data.value) or data.value) then
 					object:SetValue(data.value)
 				end
 			end,
