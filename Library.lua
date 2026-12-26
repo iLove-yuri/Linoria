@@ -4606,7 +4606,10 @@ do
 			})
 		end
 
-		Groupbox:Resize()
+		-- a hidden slider adds no height, so there is nothing to re-measure
+		if Slider.Visible then
+			Groupbox:Resize()
+		end
 
 		Slider.Default = Slider.Value
 
